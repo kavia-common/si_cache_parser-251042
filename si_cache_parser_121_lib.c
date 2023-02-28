@@ -1213,8 +1213,8 @@ static void clone_si_entry(mpe_SiTableEntry *new_entry,
 	new_entry->service_type = si_entry->service_type;
 	new_entry->freq_index = si_entry->freq_index;
 	new_entry->mode_index = si_entry->mode_index;
-	new_entry->dsgAttached = si_entry->dsgAttached;
-	new_entry->dsgAttached = si_entry->dsg_attach_count;
+	new_entry->dsgAttached = si_entry->dsgAttached;//CID 18528: Unused value
+	new_entry->dsg_attach_count = si_entry->dsg_attach_count;
 	new_entry->state = si_entry->state;
 	new_entry->virtual_channel_number = si_entry->virtual_channel_number;
     new_entry->program_number = si_entry->program_number;
@@ -2079,7 +2079,7 @@ mpe_Error mpe_siSetSourceName(mpe_siSourceNameEntry *source_name_entry,
                         "<mpe_siSetSourceName> Mem allocation failed, returning MPE_SI_OUT_OF_MEM...\n");
 					return MPE_SI_OUT_OF_MEM;
 				}
-				strcpy(entry->string,sourceName);
+				strncpy(entry->string, sourceName, strlen(sourceName) + 1);//CID 46751: Calling risky function
 
             MPE_LOG(
                     MPE_LOG_DEBUG,
@@ -2127,7 +2127,7 @@ mpe_Error mpe_siSetSourceName(mpe_siSourceNameEntry *source_name_entry,
 		mpeos_memFreeP(MPE_MEM_SI,(void *)entry);
 		return MPE_SI_OUT_OF_MEM;
 	}
-	strcpy(entry->string, sourceName);
+	strncpy(entry->string, sourceName, strlen(sourceName) + 1);//CID 46751: Calling risky function
 	strncpy(entry->language, source_name_language, 4);
 
 	// Add new list entry to the front of list for this service
@@ -2177,7 +2177,7 @@ mpe_Error mpe_siSetSourceLongName(mpe_siSourceNameEntry *source_name_entry,
 						"<mpe_siSetSourceLongName> Mem allocation failed, returning MPE_SI_OUT_OF_MEM...\n");
 				return MPE_SI_OUT_OF_MEM;
 			}
-			strcpy(entry->string, sourceLongName);
+			strncpy(entry->string, sourceLongName, strlen(sourceLongName) + 1);//CID 46757: Calling risky function
 
 			MPE_LOG(
 					MPE_LOG_DEBUG,
@@ -2210,8 +2210,8 @@ mpe_Error mpe_siSetSourceLongName(mpe_siSourceNameEntry *source_name_entry,
 		mpeos_memFreeP(MPE_MEM_SI, (void *)entry);
 		return MPE_SI_OUT_OF_MEM;
 	}
-	strcpy(entry->string, sourceLongName);
-	strncpy(entry->language, language, 4);
+	strncpy(entry->string, sourceLongName, strlen(sourceLongName) + 1);//CID 46757: Calling risky function
+	strncpy(entry->language, language, strlen(language) + 1);//CID 184270: Buffer not null terminated
 
 	// Add new list entry to the front of list for this service
     entry->next = source_name_entry->source_long_names;

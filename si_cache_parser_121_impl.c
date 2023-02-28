@@ -381,6 +381,7 @@ mpe_Error load_si_entries_114(const char *siOOBCacheLocation, const char *siOOBC
 
     mpe_SiTableEntry121 *new_si_entry = NULL;
     int ret = -1;
+    int ret1 = -1;
     mpe_Error err = MPE_SUCCESS;
     mpe_File cache_fd;
     uint32_t program_number = 0;
@@ -486,18 +487,21 @@ mpe_Error load_si_entries_114(const char *siOOBCacheLocation, const char *siOOBC
                                 if (ret == MPE_SUCCESS && name_walker)
                                 {
                                     count = sizeof(name_walker->language);
-                                    ret = mpe_fileRead(cache_fd, &count, (void *)name_walker->language);
+                                    ret1 = mpe_fileRead(cache_fd, &count, (void *)name_walker->language);//CID 18598: Unused value
                                     read_count += count;
-                                    ret = mpeos_memAllocP(MPE_MEM_SI, name_len - sizeof(name_walker->language) + 1, (void **)&(name_walker->string));
+                                  if(name_len >= 0 && name_len <= NAME_COUNT_MAX){//CID 136796: Untrusted value as argument
+                                    ret1 = mpeos_memAllocP(MPE_MEM_SI, name_len - sizeof(name_walker->language) + 1, (void **)&(name_walker->string));//CID 136796: Untrusted value as argument
                                     memset(name_walker->string, 0, name_len - sizeof(name_walker->language) + 1);
 
                                     count = name_len - sizeof(name_walker->language);
-                                    ret = mpe_fileRead(cache_fd, &count, (void *)name_walker->string);
+                                    ret1 = mpe_fileRead(cache_fd, &count, (void *)name_walker->string);//CID 18598: Unused value
                                     read_count += count;
                                     name_walker->next = *name_list[list_idx];
                                     *name_list[list_idx] = name_walker;
+                                  }
                                 }
                             }
+                          mpeos_memFreeP(MPE_MEM_SI, name_walker);//CID 136796: Untrusted value as argument
                         }
 
                         /* Done reading the entry. Convert it to 121 Struct */
@@ -639,6 +643,7 @@ mpe_Error load_si_entries_Post114(const char *siOOBCacheLocation)
     mpe_SiTableEntry *input_si_entry = &input_si_entry_buf;
     mpe_SiTableEntry *new_si_entry = NULL;
     int ret = -1;
+    int ret1 = -1;
     mpe_File cache_fd;
     uint32_t program_number = 0;
     uint32_t num_entry_read = 0;
@@ -749,8 +754,11 @@ mpe_Error load_si_entries_Post114(const char *siOOBCacheLocation)
                         {
                             int i = 0;
                             mpe_SiLangSpecificStringList *name_walker = NULL;
-                            for (i = 0; i < name_count; i++)
+
+                            if(name_count >= 0 && name_count <= NAME_COUNT_MAX)//CID 136798: Untrusted loop bound
                             {
+                                for (i = 0; i < name_count; i++)
+                                {
                                 unsigned char buf[4] = {0};
 
                                 count = sizeof(buf);
@@ -759,11 +767,12 @@ mpe_Error load_si_entries_Post114(const char *siOOBCacheLocation)
                                 read_count += count;
                                 ret = mpeos_memAllocP(MPE_MEM_SI, sizeof(*name_walker), (void **)&(name_walker));
                                 memset(name_walker, 0, sizeof(*name_walker));
-                                if (ret == MPE_SUCCESS && name_walker)
-                                {
+                                    if (ret == MPE_SUCCESS && name_walker)
+                                    {
                                     int name_len = (buf[0]) | (buf[1] << 8) | (buf[2] << 16) | (buf[3] << 24);
-                                    ret = read_name_string(cache_fd, name_walker, &read_count, name_len);
+                                    ret1 = read_name_string(cache_fd, name_walker, &read_count, name_len);///CID 18629: Unused value
                                     *name_list = name_walker;
+                                    }
                                 }
                             }
                         }
@@ -1047,13 +1056,14 @@ static mpe_Error read_name_string(mpe_File cache_fd, mpe_SiLangSpecificStringLis
                 if (ret == MPE_SUCCESS && count == sizeof(uint32_t)) {
                     *read_count += count;
                     total_bytes -= count;
-                    ret = mpeos_memAllocP(MPE_MEM_SI, size+1, (void **)&(name_walker->string));
-                    memset(name_walker->string, 0, size + 1);
-                    count = size;
-
-                    ret = mpe_fileRead(cache_fd, &count, (void *)name_walker->string);
-                    *read_count += count;
-                    total_bytes -= count;
+                    if ((signed) size >= 0 && size <= sizeof(uint32_t)) { // CID 184276: Untrusted value as argument
+                        ret = mpeos_memAllocP(MPE_MEM_SI, size+1, (void **)&(name_walker->string));
+                        memset(name_walker->string, 0, size + 1);
+                        count = size;
+                        ret = mpe_fileRead(cache_fd, &count, (void *)name_walker->string);
+                        *read_count += count;
+                        total_bytes -= count;
+                    }
                 }
             }
         }
@@ -1112,14 +1122,18 @@ CHANNEL_MAP_ENTRY* dump_si_cache_diagnostics()
 
         } else {
             CHANNEL_MAP_ENTRY *temp = (CHANNEL_MAP_ENTRY *) malloc(sizeof(CHANNEL_MAP_ENTRY));
-            if (temp) 
+            if (temp)
             {
 		    temp->virtual_channel_number = walker->virtual_channel_number ;
 		    temp->source_id = walker->isAppType ? walker->app_id : walker->source_id ;
 		    temp->freq_index = g_frequency[walker->freq_index] ;
 		    temp->program_number = walker->program_number;
                     temp->next  = NULL;
-		    current->next = temp;
+                    // CID 18704: Explicit null dereferenced (FORWARD_NULL)
+                    if (current != NULL)
+                    {
+		        current->next = temp;
+                    }
 		    current = temp;
             }
         }
